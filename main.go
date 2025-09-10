@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -308,6 +309,90 @@ func (c *KimaiClient) GetTasks(customerID ...int) ([]Task, error) {
 	return tasks, nil
 }
 
+// StartTask starts time tracking for a task
+func (c *KimaiClient) StartTask(taskID string) error {
+	url := fmt.Sprintf("%s/tasks/%s/start", c.BaseURL, taskID)
+	
+	req, err := http.NewRequest("PATCH", url, bytes.NewBuffer([]byte("{}")))
+	if err != nil {
+		return fmt.Errorf("failed to create request: %w", err)
+	}
+
+	// Set headers for PATCH request
+	req.Header.Set("accept", "*/*")
+	req.Header.Set("accept-language", "en-GB,en-US;q=0.9,en;q=0.8")
+	req.Header.Set("content-type", "application/json")
+	req.Header.Set("origin", "https://timetracker.cloudparallax.com")
+	req.Header.Set("referer", "https://timetracker.cloudparallax.com/en/tasks")
+	req.Header.Set("sec-ch-ua", `"Not;A=Brand";v="99", "Google Chrome";v="139", "Chromium";v="139"`)
+	req.Header.Set("sec-ch-ua-mobile", "?0")
+	req.Header.Set("sec-ch-ua-platform", `"macOS"`)
+	req.Header.Set("sec-fetch-dest", "empty")
+	req.Header.Set("sec-fetch-mode", "cors")
+	req.Header.Set("sec-fetch-site", "same-origin")
+	req.Header.Set("user-agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36")
+	req.Header.Set("x-requested-with", "Kimai")
+	req.Header.Set("Cookie", "_ga=GA1.1.1380672675.1729249784; _hjSessionUser_5226489=eyJpZCI6IjliNzVhOGNhLWUxMmQtNWQyYy1iMzlkLWMzYzNhMzY1OTg4MSIsImNyZWF0ZWQiOjE3MzMyMDA4MTIwNjgsImV4aXN0aW5nIjp0cnVlfQ==; ph_phc_v6Dfahcyfx1WAMbqqH4LD2RjCUhzq9TX7JGIA0twmyP_posthog=%7B%22distinct_id%22%3A%220197f2e2-14ce-7963-82b5-93f8bb05ea0a%22%2C%22%24sesid%22%3A%5B1752127682174%2C%220197f2e2-14cb-7565-a82a-c241da7a817c%22%2C1752126592203%5D%2C%22%24initial_person_info%22%3A%7B%22r%22%3A%22%24direct%22%2C%22u%22%3A%22https%3A%2F%2Ftourexter.cloudparallax.com%2F%22%7D%7D; _ga_CTV9J3CQDK=GS2.1.s1756710268$o55$g0$t1756710268$j60$l0$h0; K2P=desktop; REMEMBERME=App.Entity.User%3ASmFuaXRo%3A1758087550%3AqDGBBuwjLiT-zwPgSuVxFy4JJBKz26nuCkx-lD5zJRc~RWNAP-PIAwhAAzCjVJx1ihrc75LbVktEDR7t3NqAsBU~; PHPSESSID=05o8g5ji7oa0t8n6krvcfkvno4")
+
+	client := &http.Client{
+		Timeout: 30 * time.Second,
+	}
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return fmt.Errorf("failed to make request: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("API returned status %d", resp.StatusCode)
+	}
+
+	return nil
+}
+
+// StopTask stops time tracking for a task
+func (c *KimaiClient) StopTask(taskID string) error {
+	url := fmt.Sprintf("%s/timesheets/%s/stop", c.BaseURL, taskID)
+	
+	req, err := http.NewRequest("PATCH", url, bytes.NewBuffer([]byte("{}")))
+	if err != nil {
+		return fmt.Errorf("failed to create request: %w", err)
+	}
+
+	// Set headers for PATCH request
+	req.Header.Set("accept", "*/*")
+	req.Header.Set("accept-language", "en-GB,en-US;q=0.9,en;q=0.8")
+	req.Header.Set("content-type", "application/json")
+	req.Header.Set("origin", "https://timetracker.cloudparallax.com")
+	req.Header.Set("referer", "https://timetracker.cloudparallax.com/en/tasks")
+	req.Header.Set("sec-ch-ua", `"Not;A=Brand";v="99", "Google Chrome";v="139", "Chromium";v="139"`)
+	req.Header.Set("sec-ch-ua-mobile", "?0")
+	req.Header.Set("sec-ch-ua-platform", `"macOS"`)
+	req.Header.Set("sec-fetch-dest", "empty")
+	req.Header.Set("sec-fetch-mode", "cors")
+	req.Header.Set("sec-fetch-site", "same-origin")
+	req.Header.Set("user-agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36")
+	req.Header.Set("x-requested-with", "Kimai")
+	req.Header.Set("Cookie", "_ga=GA1.1.1380672675.1729249784; _hjSessionUser_5226489=eyJpZCI6IjliNzVhOGNhLWUxMmQtNWQyYy1iMzlkLWMzYzNhMzY1OTg4MSIsImNyZWF0ZWQiOjE3MzMyMDA4MTIwNjgsImV4aXN0aW5nIjp0cnVlfQ==; ph_phc_v6Dfahcyfx1WAMbqqH4LD2RjCUhzq9TX7JGIA0twmyP_posthog=%7B%22distinct_id%22%3A%220197f2e2-14ce-7963-82b5-93f8bb05ea0a%22%2C%22%24sesid%22%3A%5B1752127682174%2C%220197f2e2-14cb-7565-a82a-c241da7a817c%22%2C1752126592203%5D%2C%22%24initial_person_info%22%3A%7B%22r%22%3A%22%24direct%22%2C%22u%22%3A%22https%3A%2F%2Ftourexter.cloudparallax.com%2F%22%7D%7D; _ga_CTV9J3CQDK=GS2.1.s1756710268$o55$g0$t1756710268$j60$l0$h0; K2P=desktop; REMEMBERME=App.Entity.User%3ASmFuaXRo%3A1758087550%3AqDGBBuwjLiT-zwPgSuVxFy4JJBKz26nuCkx-lD5zJRc~RWNAP-PIAwhAAzCjVJx1ihrc75LbVktEDR7t3NqAsBU~; PHPSESSID=05o8g5ji7oa0t8n6krvcfkvno4")
+
+	client := &http.Client{
+		Timeout: 30 * time.Second,
+	}
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return fmt.Errorf("failed to make request: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("API returned status %d", resp.StatusCode)
+	}
+
+	return nil
+}
+
 // DisplayProjectsAsTable displays projects in a formatted table
 func DisplayProjectsAsTable(projects []Project) {
 	t := table.NewWriter()
@@ -424,6 +509,46 @@ func customerLsCommand(cmd *cobra.Command, args []string) {
 	DisplayTasksAsTable(tasks)
 }
 
+// startCommand handles the 'k start {taskID}' command
+func startCommand(cmd *cobra.Command, args []string) {
+	if len(args) == 0 {
+		fmt.Fprintf(os.Stderr, "Error: Task ID is required\n")
+		fmt.Fprintf(os.Stderr, "Usage: k start {taskID}\n")
+		os.Exit(1)
+	}
+
+	taskID := args[0]
+	client := NewKimaiClient()
+
+	err := client.StartTask(taskID)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error starting task %s: %v\n", taskID, err)
+		os.Exit(1)
+	}
+
+	fmt.Printf("Successfully started task %s\n", taskID)
+}
+
+// stopCommand handles the 'k stop {taskID}' command
+func stopCommand(cmd *cobra.Command, args []string) {
+	if len(args) == 0 {
+		fmt.Fprintf(os.Stderr, "Error: Task ID is required\n")
+		fmt.Fprintf(os.Stderr, "Usage: k stop {taskID}\n")
+		os.Exit(1)
+	}
+
+	taskID := args[0]
+	client := NewKimaiClient()
+
+	err := client.StopTask(taskID)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error stopping task %s: %v\n", taskID, err)
+		os.Exit(1)
+	}
+
+	fmt.Printf("Successfully stopped task %s\n", taskID)
+}
+
 func main() {
 	var rootCmd = &cobra.Command{
 		Use:   "k",
@@ -443,8 +568,22 @@ func main() {
 		Run:   lsCommand,
 	}
 
+	var startCmd = &cobra.Command{
+		Use:   "start {taskID}",
+		Short: "Start time tracking for a task",
+		Run:   startCommand,
+	}
+
+	var stopCmd = &cobra.Command{
+		Use:   "stop {taskID}",
+		Short: "Stop time tracking for a task",
+		Run:   stopCommand,
+	}
+
 	rootCmd.AddCommand(projectsCmd)
 	rootCmd.AddCommand(lsCmd)
+	rootCmd.AddCommand(startCmd)
+	rootCmd.AddCommand(stopCmd)
 
 	// Handle custom customer ls command
 	if len(os.Args) >= 3 && os.Args[2] == "ls" {
