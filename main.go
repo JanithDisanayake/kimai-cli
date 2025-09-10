@@ -140,6 +140,91 @@ func (c *KimaiClient) GetCustomerIDByName(customerName string) (int, error) {
 	return 0, fmt.Errorf("customer '%s' not found", customerName)
 }
 
+// GetAllCustomerNames fetches all customer names from projects
+func (c *KimaiClient) GetAllCustomerNames() ([]string, error) {
+	url := fmt.Sprintf("%s/projects?visible=1&start=&end=", c.BaseURL)
+	
+	req, err := http.NewRequest("GET", url, nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create request: %w", err)
+	}
+
+	// Add headers
+	for key, value := range c.Headers {
+		req.Header.Set(key, value)
+	}
+
+	client := &http.Client{
+		Timeout: 30 * time.Second,
+	}
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("failed to make request: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("API returned status %d", resp.StatusCode)
+	}
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read response body: %w", err)
+	}
+
+	var projects []Project
+	if err := json.Unmarshal(body, &projects); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal JSON: %w", err)
+	}
+
+	// Extract unique customer names
+	customerMap := make(map[string]bool)
+	for _, project := range projects {
+		customerMap[project.ParentTitle] = true
+	}
+
+	var customers []string
+	for customer := range customerMap {
+		customers = append(customers, customer)
+	}
+
+	return customers, nil
+}
+
+// FindCustomerByName finds a customer by partial name match
+func (c *KimaiClient) FindCustomerByName(partialName string) (string, error) {
+	customers, err := c.GetAllCustomerNames()
+	if err != nil {
+		return "", err
+	}
+
+	partialName = strings.ToLower(partialName)
+	
+	// First try exact match
+	for _, customer := range customers {
+		if strings.ToLower(customer) == partialName {
+			return customer, nil
+		}
+	}
+
+	// Then try prefix match
+	for _, customer := range customers {
+		if strings.HasPrefix(strings.ToLower(customer), partialName) {
+			return customer, nil
+		}
+	}
+
+	// Then try contains match
+	for _, customer := range customers {
+		if strings.Contains(strings.ToLower(customer), partialName) {
+			return customer, nil
+		}
+	}
+
+	return "", fmt.Errorf("no customer found matching '%s'", partialName)
+}
+
 // GetTasks fetches tasks from the HTML page
 func (c *KimaiClient) GetTasks(customerID ...int) ([]Task, error) {
 	url := "https://timetracker.cloudparallax.com/en/tasks?users%5B%5D=10&status%5B%5D=pending&status%5B%5D=progress&size=50&page=1&orderBy=end&order=ASC&searchTerm=&_token=d6dce48eecbb3c322e5.spAf-inAqheUFks3ciaOB5IxVOXHxePASjPf4tQvCr8.-chbinn5nXnAYiwBM079c950edygibGQMnbsq6NocPHAqDK2ULH6Wd8hJA&performSearch=performSearch"
@@ -301,10 +386,17 @@ func customerLsCommand(cmd *cobra.Command, args []string) {
 		os.Exit(1)
 	}
 
-	customerName := args[0]
+	partialCustomerName := args[0]
 	client := NewKimaiClient()
 	
-	// Get customer ID by name
+	// Find customer by partial name match
+	customerName, err := client.FindCustomerByName(partialCustomerName)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error finding customer matching '%s': %v\n", partialCustomerName, err)
+		os.Exit(1)
+	}
+
+	// Get customer ID by full name
 	customerID, err := client.GetCustomerIDByName(customerName)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error finding customer '%s': %v\n", customerName, err)
@@ -323,7 +415,12 @@ func customerLsCommand(cmd *cobra.Command, args []string) {
 		return
 	}
 
-	fmt.Printf("Tasks for customer '%s':\n", customerName)
+	// Show which customer was matched if it was a partial match
+	if partialCustomerName != customerName {
+		fmt.Printf("Matched '%s' to customer '%s':\n", partialCustomerName, customerName)
+	} else {
+		fmt.Printf("Tasks for customer '%s':\n", customerName)
+	}
 	DisplayTasksAsTable(tasks)
 }
 
