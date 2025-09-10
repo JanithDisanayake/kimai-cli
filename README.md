@@ -2,6 +2,8 @@
 
 A terminal application for interacting with Kimai time tracking system.
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
 ## Features
 
 - `k projects` - List all visible projects in a formatted table
