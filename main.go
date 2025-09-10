@@ -6,8 +6,11 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"regexp"
+	"strings"
 	"time"
 
+	"github.com/PuerkitoBio/goquery"
 	"github.com/jedib0t/go-pretty/v6/table"
 	"github.com/spf13/cobra"
 )
@@ -42,6 +45,13 @@ type Project struct {
 type Team struct {
 	ID   int    `json:"id"`
 	Name string `json:"name"`
+}
+
+// Task represents a Kimai task
+type Task struct {
+	ID       string
+	Title    string
+	Customer string
 }
 
 // KimaiClient handles API communication
@@ -114,6 +124,84 @@ func (c *KimaiClient) GetProjects() ([]Project, error) {
 	return projects, nil
 }
 
+// GetTasks fetches tasks from the HTML page
+func (c *KimaiClient) GetTasks() ([]Task, error) {
+	url := "https://timetracker.cloudparallax.com/en/tasks?users%5B%5D=10&status%5B%5D=pending&status%5B%5D=progress&size=50&page=1&orderBy=end&order=ASC&searchTerm=&_token=d6dce48eecbb3c322e5.spAf-inAqheUFks3ciaOB5IxVOXHxePASjPf4tQvCr8.-chbinn5nXnAYiwBM079c950edygibGQMnbsq6NocPHAqDK2ULH6Wd8hJA&performSearch=performSearch"
+	
+	req, err := http.NewRequest("GET", url, nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create request: %w", err)
+	}
+
+	// Set headers for HTML request
+	req.Header.Set("accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7")
+	req.Header.Set("accept-language", "en-GB,en-US;q=0.9,en;q=0.8")
+	req.Header.Set("cache-control", "no-cache")
+	req.Header.Set("pragma", "no-cache")
+	req.Header.Set("sec-ch-ua", `"Not;A=Brand";v="99", "Google Chrome";v="139", "Chromium";v="139"`)
+	req.Header.Set("sec-ch-ua-mobile", "?0")
+	req.Header.Set("sec-ch-ua-platform", `"macOS"`)
+	req.Header.Set("sec-fetch-dest", "document")
+	req.Header.Set("sec-fetch-mode", "navigate")
+	req.Header.Set("sec-fetch-site", "same-origin")
+	req.Header.Set("sec-fetch-user", "?1")
+	req.Header.Set("upgrade-insecure-requests", "1")
+	req.Header.Set("user-agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36")
+	req.Header.Set("Cookie", "_ga=GA1.1.1380672675.1729249784; _hjSessionUser_5226489=eyJpZCI6IjliNzVhOGNhLWUxMmQtNWQyYy1iMzlkLWMzYzNhMzY1OTg4MSIsImNyZWF0ZWQiOjE3MzMyMDA4MTIwNjgsImV4aXN0aW5nIjp0cnVlfQ==; ph_phc_v6Dfahcyfx1WAMbqqH4LD2RjCUhzq9TX7JGIA0twmyP_posthog=%7B%22distinct_id%22%3A%220197f2e2-14ce-7963-82b5-93f8bb05ea0a%22%2C%22%24sesid%22%3A%5B1752127682174%2C%220197f2e2-14cb-7565-a82a-c241da7a817c%22%2C1752126592203%5D%2C%22%24initial_person_info%22%3A%7B%22r%22%3A%22%24direct%22%2C%22u%22%3A%22https%3A%2F%2Ftourexter.cloudparallax.com%2F%22%7D%7D; _ga_CTV9J3CQDK=GS2.1.s1756710268$o55$g0$t1756710268$j60$l0$h0; K2P=desktop; REMEMBERME=App.Entity.User%3ASmFuaXRo%3A1758087550%3AqDGBBuwjLiT-zwPgSuVxFy4JJBKz26nuCkx-lD5zJRc~RWNAP-PIAwhAAzCjVJx1ihrc75LbVktEDR7t3NqAsBU~; PHPSESSID=05o8g5ji7oa0t8n6krvcfkvno4")
+
+	client := &http.Client{
+		Timeout: 30 * time.Second,
+	}
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("failed to make request: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("API returned status %d", resp.StatusCode)
+	}
+
+	doc, err := goquery.NewDocumentFromReader(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse HTML: %w", err)
+	}
+
+	var tasks []Task
+	doc.Find("tbody tr").Each(func(i int, s *goquery.Selection) {
+		// Extract task ID from data-href attribute
+		href, exists := s.Attr("data-href")
+		if !exists {
+			return
+		}
+
+		// Extract task ID using regex
+		re := regexp.MustCompile(`/tasks/(\d+)/`)
+		matches := re.FindStringSubmatch(href)
+		if len(matches) < 2 {
+			return
+		}
+		taskID := matches[1]
+
+		// Extract title
+		title := s.Find("td.col_title span").Text()
+
+		// Extract customer
+		customer := s.Find("td.col_customer span.label-customer").Text()
+
+		if taskID != "" && title != "" {
+			tasks = append(tasks, Task{
+				ID:       taskID,
+				Title:    title,
+				Customer: customer,
+			})
+		}
+	})
+
+	return tasks, nil
+}
+
 // DisplayProjectsAsTable displays projects in a formatted table
 func DisplayProjectsAsTable(projects []Project) {
 	t := table.NewWriter()
@@ -125,6 +213,23 @@ func DisplayProjectsAsTable(projects []Project) {
 			project.ParentTitle,
 			project.Name,
 			project.Comment,
+		})
+	}
+
+	t.Render()
+}
+
+// DisplayTasksAsTable displays tasks in a formatted table
+func DisplayTasksAsTable(tasks []Task) {
+	t := table.NewWriter()
+	t.SetOutputMirror(os.Stdout)
+	t.AppendHeader(table.Row{"Task ID", "Title", "Customer"})
+
+	for _, task := range tasks {
+		t.AppendRow(table.Row{
+			task.ID,
+			task.Title,
+			task.Customer,
 		})
 	}
 
@@ -149,6 +254,24 @@ func projectsCommand(cmd *cobra.Command, args []string) {
 	DisplayProjectsAsTable(projects)
 }
 
+// lsCommand handles the 'k ls' command
+func lsCommand(cmd *cobra.Command, args []string) {
+	client := NewKimaiClient()
+	
+	tasks, err := client.GetTasks()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error fetching tasks: %v\n", err)
+		os.Exit(1)
+	}
+
+	if len(tasks) == 0 {
+		fmt.Println("No tasks found.")
+		return
+	}
+
+	DisplayTasksAsTable(tasks)
+}
+
 func main() {
 	var rootCmd = &cobra.Command{
 		Use:   "k",
@@ -162,7 +285,14 @@ func main() {
 		Run:   projectsCommand,
 	}
 
+	var lsCmd = &cobra.Command{
+		Use:   "ls",
+		Short: "List all tasks",
+		Run:   lsCommand,
+	}
+
 	rootCmd.AddCommand(projectsCmd)
+	rootCmd.AddCommand(lsCmd)
 
 	if err := rootCmd.Execute(); err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
