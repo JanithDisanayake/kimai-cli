@@ -197,6 +197,33 @@ kimai-terminal/
    go install .
    ```
 
+### Multiple Repository Management
+
+This project supports both personal and company repositories. Use the included helper script:
+
+```bash
+# Load helper functions
+source git-helpers.sh
+
+# Push to both repositories
+push_all
+
+# Check sync status
+sync_check
+
+# Show status overview
+status_all
+
+# Setup remotes (first time only)
+setup_remotes
+```
+
+**Available Commands:**
+- `push_all` - Push to both personal and company repositories
+- `sync_check` - Check sync status between repositories  
+- `status_all` - Show status of both repositories
+- `setup_remotes` - Setup both personal and company remotes
+
 ### Updating the Application
 
 When you make changes to the code, follow these steps to update the installed binary:
