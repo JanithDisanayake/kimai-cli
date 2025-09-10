@@ -20,7 +20,11 @@ A terminal application for interacting with Kimai time tracking system.
 
 1. **Install the application:**
    ```bash
-   go install github.com/yourusername/kimai-terminal@latest
+   # From personal repository
+   go install github.com/JanithDisanayake/kimai-cli@latest
+   
+   # Or from company repository
+   go install github.com/CloudParallax/kimai-terminal@latest
    ```
 
 2. **Set up your environment:**
@@ -129,7 +133,12 @@ If you get `k: command not found`, make sure:
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/yourusername/kimai-terminal.git
+   # From personal repository
+   git clone https://github.com/JanithDisanayake/kimai-cli.git
+   cd kimai-cli
+   
+   # Or from company repository
+   git clone https://github.com/CloudParallax/kimai-terminal.git
    cd kimai-terminal
    ```
 
