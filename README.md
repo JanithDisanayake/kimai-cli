@@ -4,100 +4,44 @@ A terminal application for interacting with Kimai time tracking system.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-## Features
+---
+
+## 👥 For Users
+
+### Features
 
 - `k projects` - List all visible projects in a formatted table
 - `k ls` - List all tasks
-- `k {customer} ls` - List tasks for a specific customer
+- `k {customer} ls` - List tasks for a specific customer (with auto-completion)
+- `k start {taskID}` - Start time tracking for a task
+- `k stop {taskID}` - Stop time tracking for a task
 
-## Development Journey: From Local Binary to Global Command
+### Quick Start
 
-Here's the complete journey from creating a local binary to making it a global terminal command:
+1. **Install the application:**
+   ```bash
+   go install github.com/yourusername/kimai-terminal@latest
+   ```
 
-### Step 1: Create the Go Module
-```bash
-# Initialize Go module
-go mod init kimai
+2. **Set up your environment:**
+   ```bash
+   # Copy the example configuration
+   cp .env.example .env
+   
+   # Edit .env with your Kimai credentials
+   nano .env
+   ```
 
-# Add dependencies
-go mod tidy
-```
+3. **Start using:**
+   ```bash
+   k projects
+   k ls
+   k cl ls  # Short for cloudparallax
+   k start 123
+   k stop 123
+   ```
 
-### Step 2: Build and Test Locally
-```bash
-# Build the binary locally
-go build -o k
-
-# Test with ./ prefix
-./k projects
-```
-
-### Step 3: Make it a Global Command
-```bash
-# Install globally (this is the key step!)
-go install .
-
-# Now you can use it from anywhere
-k projects
-```
-
-### Step 4: Verify Installation
-```bash
-# Check if k is in your PATH
-which k
-
-# Should output something like: /Users/username/go/bin/k
-```
-
-### Step 5: Update When You Make Changes
-```bash
-# After making code changes, just reinstall
-go install .
-
-# The command is immediately updated
-k projects
-```
-
-### Key Points:
-- **`go build -o k`** creates a local binary that needs `./` prefix
-- **`go install .`** installs to `$GOPATH/bin` (usually `~/go/bin`) which is in your PATH
-- **Module name matters** - it determines the binary name (`k` in this case)
-- **No manual PATH setup needed** - Go handles it automatically
-
-## Renaming the Command
-
-To rename the command from `k` to something else (e.g., `kimai`):
-
-### Step 1: Update Module Name
-```bash
-# Edit go.mod file and change:
-module k
-# to:
-module kimai
-```
-
-### Step 2: Remove Old Binary and Reinstall
-```bash
-# Remove the old command
-rm /Users/janith/go/bin/k
-
-# Install with new name
-go install .
-```
-
-### Step 3: Update Documentation
-Update all references in README.md from `k` to `kimai`:
-- Command examples: `kimai projects` instead of `k projects`
-- Installation instructions
-- Usage examples
-
-### Result:
-- Old command: `k projects` (no longer works)
-- New command: `kimai projects` (works from anywhere)
-
-**Note:** The module name in `go.mod` is what controls the final command name - that's the only thing you need to change!
-
-## Installation
+### Installation
 
 1. Make sure you have Go 1.21 or later installed
 2. Clone this repository
@@ -110,9 +54,141 @@ Update all references in README.md from `k` to `kimai`:
    go install .
    ```
 
-This will install the `kimai` command to your `$GOPATH/bin` directory (usually `~/go/bin`), which should be in your PATH.
+This will install the `k` command to your `$GOPATH/bin` directory (usually `~/go/bin`), which should be in your PATH.
 
-## Updating the Application
+### Configuration
+
+Create a `.env` file in your project directory with your Kimai credentials:
+
+```bash
+# Copy the example
+cp .env.example .env
+
+# Edit with your details
+nano .env
+```
+
+Required environment variables:
+- `KIMAI_BASE_URL` - Your Kimai API base URL
+- `KIMAI_SESSION_COOKIE` - Your session cookie
+- `KIMAI_PROJECTS_TOKEN` - API token for projects
+- `KIMAI_TASKS_TOKEN` - API token for tasks
+
+### Usage Examples
+
+```bash
+# List all projects
+k projects
+
+# List all tasks
+k ls
+
+# List tasks for a specific customer (full name)
+k cloudparallax ls
+
+# List tasks for a customer (partial name - auto-completion)
+k cl ls
+k 1c ls
+k tr ls
+
+# Start time tracking
+k start 123
+
+# Stop time tracking
+k stop 123
+```
+
+### Command Aliases
+
+The tool supports intelligent customer name matching:
+
+- `k cl ls` → `cloudparallax`
+- `k 1c ls` → `1courier`
+- `k tr ls` → `tripvasco`
+- `k t ls` → `tripvasco` (first match)
+
+### Troubleshooting
+
+#### Command Not Found
+If you get `k: command not found`, make sure:
+1. Go is installed and `go install .` completed successfully
+2. `$GOPATH/bin` is in your PATH
+3. You've restarted your terminal after installation
+
+#### API Errors
+- Check your internet connection
+- Verify the Kimai server is accessible
+- Ensure your session cookies are valid
+- Check your `.env` file configuration
+
+---
+
+## 👨‍💻 For Developers
+
+### Development Setup
+
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/yourusername/kimai-terminal.git
+   cd kimai-terminal
+   ```
+
+2. **Install dependencies:**
+   ```bash
+   go mod tidy
+   ```
+
+3. **Set up environment:**
+   ```bash
+   cp .env.example .env
+   # Edit .env with your test credentials
+   ```
+
+4. **Build and test:**
+   ```bash
+   go build -o k
+   ./k projects
+   ```
+
+### Project Structure
+
+```
+kimai-terminal/
+├── main.go           # Main application code
+├── go.mod           # Go module definition
+├── go.sum           # Dependency checksums
+├── .env.example     # Environment configuration template
+├── .env             # Your environment variables (gitignored)
+├── .gitignore       # Git ignore rules
+├── LICENSE          # MIT License
+└── README.md        # This file
+```
+
+### Dependencies
+
+- **cobra** - CLI framework
+- **go-pretty** - Table formatting
+- **goquery** - HTML parsing
+- **godotenv** - Environment variable loading
+
+### Development Workflow
+
+1. **Make changes** to the source code
+2. **Test locally:**
+   ```bash
+   go run main.go projects
+   ```
+3. **Build and test:**
+   ```bash
+   go build -o k
+   ./k ls
+   ```
+4. **Install globally:**
+   ```bash
+   go install .
+   ```
+
+### Updating the Application
 
 When you make changes to the code, follow these steps to update the installed binary:
 
@@ -129,48 +205,13 @@ When you make changes to the code, follow these steps to update the installed bi
 The `go install .` command will:
 - Compile the updated code
 - Replace the existing binary in `$GOPATH/bin`
-- Make the changes immediately available as the `kimai` command
+- Make the new version available globally
 
-**Note:** No need to manually delete the old binary - `go install` will overwrite it automatically.
-
-## Usage
-
-### List Projects
-```bash
-k projects
-```
-
-### List All Tasks
-```bash
-k ls
-```
-
-### List Tasks for Specific Customer
-```bash
-k 1courier ls
-k tripvasco ls
-k cloudparallax ls
-```
-
-This will display a table with the following columns:
-- Customer
-- Parent Title  
-- Comment
-
-## Configuration
-
-The application uses hardcoded API credentials and headers. To use with your own Kimai instance, modify the headers in the `NewKimaiClient()` function in `main.go`.
-
-## Dependencies
-
-- [Cobra](https://github.com/spf13/cobra) - CLI framework
-- [go-pretty](https://github.com/jedib0t/go-pretty) - Table formatting
-
-## Development History
+### Development History
 
 This project was developed with organized commits reflecting each development step:
 
-### Commit History
+#### Commit History
 
 1. **Initial Setup** (`166e19c`)
    - Set up Go project with dependencies
@@ -212,3 +253,54 @@ This project was developed with organized commits reflecting each development st
    - Implemented environment variable support
    - Added godotenv integration
    - Support for secure credential management
+
+### Contributing
+
+1. Fork the repository
+2. Create a feature branch: `git checkout -b feature-name`
+3. Make your changes
+4. Test your changes: `go test ./...`
+5. Commit your changes: `git commit -m "Add feature"`
+6. Push to the branch: `git push origin feature-name`
+7. Submit a pull request
+
+### Code Style
+
+- Follow Go standard formatting: `gofmt -s -w .`
+- Use meaningful variable names
+- Add comments for complex logic
+- Handle errors appropriately
+- Write tests for new features
+
+### Testing
+
+```bash
+# Run tests
+go test ./...
+
+# Run with coverage
+go test -cover ./...
+
+# Run specific test
+go test -run TestFunctionName
+```
+
+### Building for Different Platforms
+
+```bash
+# Build for current platform
+go build -o k
+
+# Build for Linux
+GOOS=linux GOARCH=amd64 go build -o k-linux
+
+# Build for Windows
+GOOS=windows GOARCH=amd64 go build -o k.exe
+
+# Build for macOS
+GOOS=darwin GOARCH=amd64 go build -o k-macos
+```
+
+### License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
