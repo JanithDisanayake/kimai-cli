@@ -163,3 +163,50 @@ The application uses hardcoded API credentials and headers. To use with your own
 
 - [Cobra](https://github.com/spf13/cobra) - CLI framework
 - [go-pretty](https://github.com/jedib0t/go-pretty) - Table formatting
+
+## Development History
+
+This project was developed with organized commits reflecting each development step:
+
+### Commit History
+
+1. **Initial Setup** (`166e19c`)
+   - Set up Go project with dependencies
+   - Added cobra, go-pretty, goquery, and godotenv
+   - Created .gitignore for Go projects
+
+2. **Basic Project Structure** (`ba2c929`)
+   - Implemented Project and Team structs
+   - Created KimaiClient for API communication
+   - Added GetProjects method and projects command
+   - Implemented table formatting with go-pretty
+
+3. **Tasks Listing** (`f39cb85`)
+   - Added Task struct for task data
+   - Implemented GetTasks with HTML parsing using goquery
+   - Created ls command (k ls) to list all tasks
+   - Added regex extraction for task ID, title, and customer
+
+4. **Customer Filtering** (`d27d194`)
+   - Added GetCustomerIDByName method
+   - Implemented customer-specific task filtering
+   - Created customerLsCommand for 'k {customer} ls'
+   - Added custom argument parsing for customer commands
+
+5. **Partial Name Matching** (`6ca44b6`)
+   - Added GetAllCustomerNames method
+   - Implemented FindCustomerByName with intelligent matching
+   - Support for exact, prefix, and contains matching
+   - Added case-insensitive matching and user feedback
+
+6. **Time Tracking** (`00a2aec`)
+   - Implemented StartTask and StopTask methods
+   - Added start and stop commands for time tracking
+   - Support for PATCH requests to Kimai API
+   - Added comprehensive error handling
+
+7. **Environment Configuration** (`927b529`)
+   - Added .env.example template
+   - Implemented environment variable support
+   - Added godotenv integration
+   - Support for secure credential management
