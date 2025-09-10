@@ -1,0 +1,171 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"time"
+
+	"github.com/jedib0t/go-pretty/v6/table"
+	"github.com/spf13/cobra"
+)
+
+// Project represents a Kimai project
+type Project struct {
+	ID           int    `json:"id"`
+	Name         string `json:"name"`
+	Comment      string `json:"comment"`
+	ParentTitle  string `json:"parentTitle"`
+	Customer     int    `json:"customer"`
+	Team         Team   `json:"team"`
+	Color        string `json:"color"`
+	Visible      bool   `json:"visible"`
+	Billable     bool   `json:"billable"`
+	Budget       int    `json:"budget"`
+	TimeBudget   int    `json:"timeBudget"`
+	BudgetType   string `json:"budgetType"`
+	End          string `json:"end"`
+	Start        string `json:"start"`
+	Activities   []int  `json:"activities"`
+	MetaFields   []any  `json:"metaFields"`
+	Teams        []any  `json:"teams"`
+	OrderNumber  string `json:"orderNumber"`
+	OrderDate    string `json:"orderDate"`
+	InvoiceText  string `json:"invoiceText"`
+	InvoiceText2 string `json:"invoiceText2"`
+	InvoiceText3 string `json:"invoiceText3"`
+}
+
+// Team represents a team in a project
+type Team struct {
+	ID   int    `json:"id"`
+	Name string `json:"name"`
+}
+
+// KimaiClient handles API communication
+type KimaiClient struct {
+	BaseURL string
+	Headers map[string]string
+}
+
+// NewKimaiClient creates a new Kimai client
+func NewKimaiClient() *KimaiClient {
+	return &KimaiClient{
+		BaseURL: "https://timetracker.cloudparallax.com/api",
+		Headers: map[string]string{
+			"accept":             "*/*",
+			"accept-language":    "en-GB,en-US;q=0.9,en;q=0.8",
+			"content-type":       "application/json",
+			"priority":           "u=1, i",
+			"referer":            "https://timetracker.cloudparallax.com/en/tasks?customers%5B%5D=34&users%5B%5D=10&status%5B%5D=pending&status%5B%5D=progress&size=50&page=1&orderBy=end&order=ASC&searchTerm=&_token=28003854.B6gQWPPqxQc9IMBqb4DOWkbUX5V8U2QBlNSL3Mx2wos.PppIGrW4l24Oeq4iPPihNQWwG8EuHxAswqL6ib0Gpf1F_ykSvqmIaWRj9A&performSearch=performSearch",
+			"sec-ch-ua":          `"Not;A=Brand";v="99", "Google Chrome";v="139", "Chromium";v="139"`,
+			"sec-ch-ua-mobile":   "?0",
+			"sec-ch-ua-platform": `"macOS"`,
+			"sec-fetch-dest":     "empty",
+			"sec-fetch-mode":     "cors",
+			"sec-fetch-site":     "same-origin",
+			"user-agent":         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36",
+			"x-requested-with":   "Kimai",
+			"Cookie":             "_ga=GA1.1.1380672675.1729249784; _hjSessionUser_5226489=eyJpZCI6IjliNzVhOGNhLWUxMmQtNWQyYy1iMzlkLWMzYzNhMzY1OTg4MSIsImNyZWF0ZWQiOjE3MzMyMDA4MTIwNjgsImV4aXN0aW5nIjp0cnVlfQ==; ph_phc_v6Dfahcyfx1WAMbqqH4LD2RjCUhzq9TX7JGIA0twmyP_posthog=%7B%22distinct_id%22%3A%220197f2e2-14ce-7963-82b5-93f8bb05ea0a%22%2C%22%24sesid%22%3A%5B1752127682174%2C%220197f2e2-14cb-7565-a82a-c241da7a817c%22%2C1752126592203%5D%2C%22%24initial_person_info%22%3A%7B%22r%22%3A%22%24direct%22%2C%22u%22%3A%22https%3A%2F%2Ftourexter.cloudparallax.com%2F%22%7D%7D; _ga_CTV9J3CQDK=GS2.1.s1756710268$o55$g0$t1756710268$j60$l0$h0; K2P=desktop; REMEMBERME=App.Entity.User%3ASmFuaXRo%3A1758087550%3AqDGBBuwjLiT-zwPgSuVxFy4JJBKz26nuCkx-lD5zJRc~RWNAP-PIAwhAAzCjVJx1ihrc75LbVktEDR7t3NqAsBU~; PHPSESSID=05o8g5ji7oa0t8n6krvcfkvno4",
+		},
+	}
+}
+
+// GetProjects fetches projects from the API
+func (c *KimaiClient) GetProjects() ([]Project, error) {
+	url := fmt.Sprintf("%s/projects?visible=1&start=&end=", c.BaseURL)
+	
+	req, err := http.NewRequest("GET", url, nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create request: %w", err)
+	}
+
+	// Add headers
+	for key, value := range c.Headers {
+		req.Header.Set(key, value)
+	}
+
+	client := &http.Client{
+		Timeout: 30 * time.Second,
+	}
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("failed to make request: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("API returned status %d", resp.StatusCode)
+	}
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read response body: %w", err)
+	}
+
+	var projects []Project
+	if err := json.Unmarshal(body, &projects); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal JSON: %w", err)
+	}
+
+	return projects, nil
+}
+
+// DisplayProjectsAsTable displays projects in a formatted table
+func DisplayProjectsAsTable(projects []Project) {
+	t := table.NewWriter()
+	t.SetOutputMirror(os.Stdout)
+	t.AppendHeader(table.Row{"Customer", "Project", "Comment"})
+
+	for _, project := range projects {
+		t.AppendRow(table.Row{
+			project.ParentTitle,
+			project.Name,
+			project.Comment,
+		})
+	}
+
+	t.Render()
+}
+
+// projectsCommand handles the 'k projects' command
+func projectsCommand(cmd *cobra.Command, args []string) {
+	client := NewKimaiClient()
+	
+	projects, err := client.GetProjects()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error fetching projects: %v\n", err)
+		os.Exit(1)
+	}
+
+	if len(projects) == 0 {
+		fmt.Println("No projects found.")
+		return
+	}
+
+	DisplayProjectsAsTable(projects)
+}
+
+func main() {
+	var rootCmd = &cobra.Command{
+		Use:   "k",
+		Short: "Kimai Terminal - A CLI tool for Kimai time tracking",
+		Long:  "A command-line interface for managing Kimai projects and tasks",
+	}
+
+	var projectsCmd = &cobra.Command{
+		Use:   "projects",
+		Short: "List all projects",
+		Run:   projectsCommand,
+	}
+
+	rootCmd.AddCommand(projectsCmd)
+
+	if err := rootCmd.Execute(); err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(1)
+	}
+}
