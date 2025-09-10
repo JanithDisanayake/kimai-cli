@@ -124,9 +124,30 @@ func (c *KimaiClient) GetProjects() ([]Project, error) {
 	return projects, nil
 }
 
+// GetCustomerIDByName finds customer ID by name
+func (c *KimaiClient) GetCustomerIDByName(customerName string) (int, error) {
+	projects, err := c.GetProjects()
+	if err != nil {
+		return 0, err
+	}
+
+	for _, project := range projects {
+		if project.ParentTitle == customerName {
+			return project.Customer, nil
+		}
+	}
+
+	return 0, fmt.Errorf("customer '%s' not found", customerName)
+}
+
 // GetTasks fetches tasks from the HTML page
-func (c *KimaiClient) GetTasks() ([]Task, error) {
+func (c *KimaiClient) GetTasks(customerID ...int) ([]Task, error) {
 	url := "https://timetracker.cloudparallax.com/en/tasks?users%5B%5D=10&status%5B%5D=pending&status%5B%5D=progress&size=50&page=1&orderBy=end&order=ASC&searchTerm=&_token=d6dce48eecbb3c322e5.spAf-inAqheUFks3ciaOB5IxVOXHxePASjPf4tQvCr8.-chbinn5nXnAYiwBM079c950edygibGQMnbsq6NocPHAqDK2ULH6Wd8hJA&performSearch=performSearch"
+	
+	// Add customer filter if provided
+	if len(customerID) > 0 && customerID[0] > 0 {
+		url += fmt.Sprintf("&customers%%5B%%5D=%d", customerID[0])
+	}
 	
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
@@ -272,6 +293,40 @@ func lsCommand(cmd *cobra.Command, args []string) {
 	DisplayTasksAsTable(tasks)
 }
 
+// customerLsCommand handles the 'k {customer} ls' command
+func customerLsCommand(cmd *cobra.Command, args []string) {
+	if len(args) == 0 {
+		fmt.Fprintf(os.Stderr, "Error: Customer name is required\n")
+		fmt.Fprintf(os.Stderr, "Usage: k {customer} ls\n")
+		os.Exit(1)
+	}
+
+	customerName := args[0]
+	client := NewKimaiClient()
+	
+	// Get customer ID by name
+	customerID, err := client.GetCustomerIDByName(customerName)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error finding customer '%s': %v\n", customerName, err)
+		os.Exit(1)
+	}
+
+	// Get tasks filtered by customer
+	tasks, err := client.GetTasks(customerID)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error fetching tasks for customer '%s': %v\n", customerName, err)
+		os.Exit(1)
+	}
+
+	if len(tasks) == 0 {
+		fmt.Printf("No tasks found for customer '%s'.\n", customerName)
+		return
+	}
+
+	fmt.Printf("Tasks for customer '%s':\n", customerName)
+	DisplayTasksAsTable(tasks)
+}
+
 func main() {
 	var rootCmd = &cobra.Command{
 		Use:   "k",
@@ -293,6 +348,12 @@ func main() {
 
 	rootCmd.AddCommand(projectsCmd)
 	rootCmd.AddCommand(lsCmd)
+
+	// Handle custom customer ls command
+	if len(os.Args) >= 3 && os.Args[2] == "ls" {
+		customerLsCommand(nil, []string{os.Args[1]})
+		return
+	}
 
 	if err := rootCmd.Execute(); err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
