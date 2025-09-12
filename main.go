@@ -44,7 +44,8 @@ type Team struct {
 
 // Task represents a Kimai task
 type Task struct {
-	ID       string `json:"id"`
+	ID string `json:"id"`
+
 	Title    string `json:"title"`
 	Customer string `json:"customer"`
 }
@@ -435,7 +436,7 @@ func (c *KimaiClient) StopTask(taskID string) error {
 		return fmt.Errorf("failed to create request: %w", err)
 	}
 
-	// Add headers for task stop request
+	// Add headers for task stop request (updated with correct headers from curl)
 	req.Header.Set("accept", "*/*")
 	req.Header.Set("accept-language", "en-GB,en-US;q=0.9,en;q=0.8")
 	req.Header.Set("content-type", "application/json")
@@ -450,7 +451,7 @@ func (c *KimaiClient) StopTask(taskID string) error {
 	req.Header.Set("sec-fetch-site", "same-origin")
 	req.Header.Set("user-agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36")
 	req.Header.Set("x-requested-with", "Kimai")
-	req.Header.Set("Cookie", "_ga=GA1.1.1380672675.1729249784; _hjSessionUser_5226489=eyJpZCI6IjliNzVhOGNhLWUxMmQtNWQyYy1iMzlkLWMzYzNhMzY1OTg4MSIsImNyZWF0ZWQiOjE3MzMyMDA4MTIwNjgsImV4aXN0aW5nIjp0cnVlfQ==; ph_phc_v6Dfahcyfx1WAMbqqH4LD2RjCUhzq9TX7JGIA0twmyP_posthog=%7B%22distinct_id%22%3A%220197f2e2-14ce-7963-82b5-93f8bb05ea0a%22%2C%22%24sesid%22%3A%5B1752127682174%2C%220197f2e2-14cb-7565-a82a-c241da7a817c%22%2C1752126592203%5D%2C%22%24initial_person_info%22%3A%7B%22r%22%3A%22%24direct%22%2C%22u%22%3A%22https%3A%2F%2Ftourexter.cloudparallax.com%2F%22%7D%7D; _ga_CTV9J3CQDK=GS2.1.s1756710268$o55$g0$t1756710268$j60$l0$h0; K2P=desktop; REMEMBERME=App.Entity.User%3ASmFuaXRo%3A1758098665%3Aotj0hJjbxDzqM8upGnx41k8SJhSUEhES3i01X7NTpQs~RWNAP-PIAwhAAzCjVJx1ihrc75LbVktEDR7t3NqAsBU~; PHPSESSID=m0ghuue1td0ibj9psk69ijdvn6")
+	req.Header.Set("Cookie", "_ga=GA1.1.1380672675.1729249784; _hjSessionUser_5226489=eyJpZCI6IjliNzVhOGNhLWUxMmQtNWQyYy1iMzlkLWMzYzNhMzY1OTg4MSIsImNyZWF0ZWQiOjE3MzMyMDA4MTIwNjgsImV4aXN0aW5nIjp0cnVlfQ==; ph_phc_v6Dfahcyfx1WAMbqqH4LD2RjCUhzq9TX7JGIA0twmyP_posthog=%7B%22distinct_id%22%3A%220197f2e2-14ce-7963-82b5-93f8bb05ea0a%22%2C%22%24sesid%22%3A%5B1752127682174%2C%220197f2e2-14cb-7565-a82a-c241da7a817c%22%2C1752126592203%5D%2C%22%24initial_person_info%22%3A%7B%22r%22%3A%22%24direct%22%2C%22u%22%3A%22https%3A%2F%2Ftourexter.cloudparallax.com%2F%22%7D%7D; _ga_CTV9J3CQDK=GS2.1.s1756710268$o55$g0$t1756710268$j60$l0$h0; K2P=desktop; REMEMBERME=App.Entity.User%3ASmFuaXRo%3A1758098665%3Aotj0hJjbxDzqM8upGnx41k8SJhSUEhES3i01X7NTpQs~RWNAP-PIAwhAAzCjVJx1ihrc75LbVktEDR7t3NqAsBU~; PHPSESSID=m0ghuue1td0ibj9psk69ijdvn6; REMEMBERME=App.Entity.User%3ASmFuaXRo%3A1758106828%3A_hnQIY_Uy4pJakcKY5kFoPoseGgRS6nbPjgGeS3xF0Y~RWNAP-PIAwhAAzCjVJx1ihrc75LbVktEDR7t3NqAsBU~")
 
 	client := &http.Client{
 		Timeout: 30 * time.Second,
@@ -600,6 +601,84 @@ func (c *KimaiClient) GetTimesheetRecords() ([]TimesheetRecord, error) {
 	})
 
 	return records, nil
+}
+
+// GetTopmostTimesheetRecordID gets the ID of the topmost (most recent) timesheet record
+func (c *KimaiClient) GetTopmostTimesheetRecordID() (string, error) {
+	timesheetURL := os.Getenv("KIMAI_TIMESHEET_URL")
+	if timesheetURL == "" {
+		timesheetURL = "https://timetracker.cloudparallax.com/en/timesheet/"
+	}
+
+	token := getEnvOrDefault("KIMAI_TIMESHEET_TOKEN", "5b80cf.hVVxv3VLJI7RYcrD5ljZjHXODTAfXaONuLu9VicoOn8.7Dsa_TAtdva-DrmkryiY6wL9Q0RUatHn3o_sIWUQCCWwFzvvRnNRwYIThw")
+	url := fmt.Sprintf("%s?daterange=&state=1&billable=0&exported=1&size=50&page=1&orderBy=begin&order=DESC&searchTerm=&_token=%s&performSearch=performSearch", timesheetURL, token)
+
+	req, err := http.NewRequest("GET", url, nil)
+	if err != nil {
+		return "", fmt.Errorf("failed to create request: %w", err)
+	}
+
+	// Add headers for timesheet request
+	req.Header.Set("accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7")
+	req.Header.Set("accept-language", "en-GB,en-US;q=0.9,en;q=0.8")
+	req.Header.Set("cache-control", "max-age=0")
+	req.Header.Set("priority", "u=0, i")
+	req.Header.Set("referer", "https://timetracker.cloudparallax.com/en/tasks")
+	req.Header.Set("sec-ch-ua", `"Not;A=Brand";v="99", "Google Chrome";v="139", "Chromium";v="139"`)
+	req.Header.Set("sec-ch-ua-mobile", "?1")
+	req.Header.Set("sec-ch-ua-platform", `"Android"`)
+	req.Header.Set("sec-fetch-dest", "document")
+	req.Header.Set("sec-fetch-mode", "navigate")
+	req.Header.Set("sec-fetch-site", "same-origin")
+	req.Header.Set("sec-fetch-user", "?1")
+	req.Header.Set("upgrade-insecure-requests", "1")
+	req.Header.Set("user-agent", "Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Mobile Safari/537.36")
+	req.Header.Set("Cookie", "_ga=GA1.1.1380672675.1729249784; _hjSessionUser_5226489=eyJpZCI6IjliNzVhOGNhLWUxMmQtNWQyYy1iMzlkLWMzYzNhMzY1OTg4MSIsImNyZWF0ZWQiOjE3MzMyMDA4MTIwNjgsImV4aXN0aW5nIjp0cnVlfQ==; ph_phc_v6Dfahcyfx1WAMbqqH4LD2RjCUhzq9TX7JGIA0twmyP_posthog=%7B%22distinct_id%22%3A%220197f2e2-14ce-7963-82b5-93f8bb05ea0a%22%2C%22%24sesid%22%3A%5B1752127682174%2C%220197f2e2-14cb-7565-a82a-c241da7a817c%22%2C1752126592203%5D%2C%22%24initial_person_info%22%3A%7B%22r%22%3A%22%24direct%22%2C%22u%22%3A%22https%3A%2F%2Ftourexter.cloudparallax.com%2F%22%7D%7D; _ga_CTV9J3CQDK=GS2.1.s1756710268$o55$g0$t1756710268$j60$l0$h0; K2P=desktop; REMEMBERME=App.Entity.User%3ASmFuaXRo%3A1758106759%3Apn8DqGIbNnxq19JMhVD7QEHdv3X51KNd5BP2kG_DisY~RWNAP-PIAwhAAzCjVJx1ihrc75LbVktEDR7t3NqAsBU~; PHPSESSID=9aqg2e32uf8r04t7pc5eunkk2i")
+
+	client := &http.Client{
+		Timeout: 30 * time.Second,
+	}
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("failed to make request: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("API returned status %d", resp.StatusCode)
+	}
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "", fmt.Errorf("failed to read response body: %w", err)
+	}
+
+	// Parse HTML
+	doc, err := goquery.NewDocumentFromReader(strings.NewReader(string(body)))
+	if err != nil {
+		return "", fmt.Errorf("failed to parse HTML: %w", err)
+	}
+
+	// Find the first table row with a checkbox (topmost record)
+	var taskID string
+	doc.Find("tbody tr").Each(func(i int, s *goquery.Selection) {
+		if taskID != "" {
+			return // Already found the first one
+		}
+
+		// Extract ID from checkbox value
+		checkbox := s.Find("input[type='checkbox'][name='id']")
+		if val, exists := checkbox.Attr("value"); exists && val != "" {
+			taskID = val
+		}
+	})
+
+	if taskID == "" {
+		return "", fmt.Errorf("no active timesheet record found to stop")
+	}
+
+	return taskID, nil
 }
 
 // DisplayProjectsAsTable displays projects in a formatted table
@@ -764,18 +843,21 @@ func startCommand(cmd *cobra.Command, args []string) {
 	fmt.Printf("✅ Started time tracking for task %s\n", taskID)
 }
 
-// stopCommand handles the 'k stop {taskID}' command
+// stopCommand handles the 'k stop' command
 func stopCommand(cmd *cobra.Command, args []string) {
-	if len(args) == 0 {
-		fmt.Fprintf(os.Stderr, "Error: Task ID is required\n")
-		fmt.Fprintf(os.Stderr, "Usage: k stop {taskID}\n")
+	client := NewKimaiClient()
+
+	// Get the topmost timesheet record ID
+	fmt.Println("Finding active timesheet record...")
+	taskID, err := client.GetTopmostTimesheetRecordID()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error finding active timesheet record: %v\n", err)
 		os.Exit(1)
 	}
 
-	taskID := args[0]
-	client := NewKimaiClient()
+	fmt.Printf("Found active timesheet record: %s\n", taskID)
 
-	err := client.StopTask(taskID)
+	err = client.StopTask(taskID)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error stopping task %s: %v\n", taskID, err)
 		os.Exit(1)
@@ -848,8 +930,8 @@ func main() {
 
 	var stopCmd = &cobra.Command{
 		Use:   "stop",
-		Short: "Stop time tracking for a task",
-		Long:  "Stop time tracking for a specific task by its ID",
+		Short: "Stop time tracking for the active task",
+		Long:  "Stop time tracking for the topmost (most recent) active timesheet record",
 		Run:   stopCommand,
 	}
 
