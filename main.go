@@ -933,8 +933,8 @@ func statusCommand(cmd *cobra.Command, args []string) {
 	// Get the first row (most recent record)
 	firstRecord := todayRecords[0]
 
-	// Check if end time exists
-	if firstRecord.EndTime == "" || firstRecord.EndTime == "-" {
+	// Check if end time exists (handle various dash characters and empty strings)
+	if firstRecord.EndTime == "" || firstRecord.EndTime == "-" || firstRecord.EndTime == "‐" {
 		// No end time - task is currently tracking
 		fmt.Println("Currently tracking:")
 		fmt.Printf("  Task: %s\n", firstRecord.Activity)
