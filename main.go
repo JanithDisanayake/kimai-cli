@@ -900,6 +900,56 @@ func todayCommand(cmd *cobra.Command, args []string) {
 	DisplayTimesheetAsTable(todayRecords)
 }
 
+// statusCommand handles the 'k st' command
+func statusCommand(cmd *cobra.Command, args []string) {
+	client := NewKimaiClient()
+
+	records, err := client.GetTimesheetRecords()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error fetching timesheet records: %v\n", err)
+		os.Exit(1)
+	}
+
+	if len(records) == 0 {
+		fmt.Println("No timesheet records found.")
+		return
+	}
+
+	// Filter records for today
+	today := time.Now().Format("1/2/2006") // Format: M/D/YYYY (without leading zeros)
+	var todayRecords []TimesheetRecord
+
+	for _, record := range records {
+		if record.Date == today {
+			todayRecords = append(todayRecords, record)
+		}
+	}
+
+	if len(todayRecords) == 0 {
+		fmt.Printf("No timesheet records found for today (%s).\n", today)
+		return
+	}
+
+	// Get the first row (most recent record)
+	firstRecord := todayRecords[0]
+
+	// Check if end time exists
+	if firstRecord.EndTime == "" || firstRecord.EndTime == "-" {
+		// No end time - task is currently tracking
+		fmt.Println("Currently tracking:")
+		fmt.Printf("  Task: %s\n", firstRecord.Activity)
+		fmt.Printf("  Project: %s\n", firstRecord.Project)
+		fmt.Printf("  Customer: %s\n", firstRecord.Customer)
+		fmt.Printf("  Started: %s\n", firstRecord.StartTime)
+		if firstRecord.Description != "" {
+			fmt.Printf("  Description: %s\n", firstRecord.Description)
+		}
+	} else {
+		// End time exists - no task is tracking
+		fmt.Println("No task is currently tracking.")
+	}
+}
+
 func main() {
 	var rootCmd = &cobra.Command{
 		Use:   "k",
@@ -942,11 +992,19 @@ func main() {
 		Run:   todayCommand,
 	}
 
+	var statusCmd = &cobra.Command{
+		Use:   "st",
+		Short: "Show current tracking status",
+		Long:  "Display the current tracking status - shows active task if tracking, or 'no task tracking' if not",
+		Run:   statusCommand,
+	}
+
 	rootCmd.AddCommand(projectsCmd)
 	rootCmd.AddCommand(lsCmd)
 	rootCmd.AddCommand(startCmd)
 	rootCmd.AddCommand(stopCmd)
 	rootCmd.AddCommand(todayCmd)
+	rootCmd.AddCommand(statusCmd)
 
 	// Handle customer-specific commands like "k 1courier ls"
 	// Check if the command is in the format "k {customer} ls"
